@@ -1,196 +1,133 @@
 # Quantum-Assisted Smart Traffic Signal Planner
 
-This is a small application-based QCC project that uses the **Variational
-Quantum Eigensolver (VQE)** to recommend traffic-light settings for a smart
-city emergency corridor.
+A small proof-of-concept that uses the **Variational Quantum Eigensolver
+(VQE)** to recommend traffic-light settings for an emergency corridor in a
+city.
 
-The project is intentionally compact for a class review: it has four
-intersections, one emergency vehicle route, a quantum optimization step, a
-classical verification step, three visual outputs, and a Streamlit UI where
-dummy traffic constraints can be entered.
+The road network is modelled as four intersections connected by roads. Each
+signal can be **north–south green** or **east–west green**. The goal is to
+pick the combination of signal states that minimises overall congestion while
+keeping a chosen emergency route clear.
 
----
+The optimisation problem is encoded as an **Ising Hamiltonian** and solved
+two ways:
 
-## Final Review Pitch
+1. **Quantum** – VQE on a Qiskit circuit with the `EfficientSU2` ansatz,
+   `StatevectorEstimator`, and the COBYLA optimiser.
+2. **Classical** – brute-force search over all `2^n` bitstrings, used as a
+   ground-truth check.
 
-In this project, I model a small city traffic network where an emergency
-vehicle needs a clear route from **Fire Station Road** to **City Hospital
-Junction**. Each traffic signal can choose one of two states: north-south green
-or east-west green. The aim is to find the signal pattern that reduces overall
-congestion while keeping the emergency route open.
-
-To solve this, I convert the traffic problem into an **Ising Hamiltonian** and
-use VQE in Qiskit to search for the lowest-energy configuration. Lower energy
-means a better traffic signal plan. I also run a classical brute-force solver
-to verify the quantum result because the demo network is small enough to check
-all possible signal combinations.
+A Streamlit dashboard is included so you can change the network state
+(vehicle counts, emergency route, zone type) and re-run the optimiser
+interactively.
 
 ---
 
-## Real-World Application
+## Features
 
-The project represents a simplified **smart traffic control system**.
-
-Example use case:
-
-1. A city detects an ambulance or fire truck.
-2. The road network around the route is converted into an optimization problem.
-3. The quantum optimizer recommends which intersections should give green
-   priority.
-4. The final signal plan is shown in a dashboard-style Streamlit interface.
-
-This is not a full production traffic system. It is a proof-of-concept showing
-how quantum optimization can support decision making in smart-city routing.
+- Hybrid quantum-classical optimisation with Qiskit 1.x.
+- Emergency-vehicle routing constraint via a tunable penalty term.
+- Classical brute-force verification for the ground-truth energy.
+- Three matplotlib visualisations: VQE convergence, full energy landscape,
+  and the recommended signal plan drawn on the road graph.
+- Interactive Streamlit UI for ad-hoc scenarios.
 
 ---
 
-## Scenario Used
+## Installation
 
-The demo network has four intersections:
-
-| ID | Intersection | Signal state |
-|---|---|---|
-| 0 | City Hospital Junction | `0` = NS green, `1` = EW green |
-| 1 | Market Square | `0` = NS green, `1` = EW green |
-| 2 | Fire Station Road | `0` = NS green, `1` = EW green |
-| 3 | School Crossing | `0` = NS green, `1` = EW green |
-
-Emergency vehicle route:
-
-```text
-Fire Station Road -> City Hospital Junction
-```
-
-The emergency penalty encourages the optimizer to keep this route on
-**north-south green**.
-
----
-
-## Quantum Mapping
-
-The traffic problem is mapped to an Ising model:
-
-| Traffic concept | Quantum/Ising representation |
-|---|---|
-| Intersection | Qubit |
-| NS green | Bit `0`, spin `+1`, Z eigenvalue `+1` |
-| EW green | Bit `1`, spin `-1`, Z eigenvalue `-1` |
-| Local traffic demand | Local field `h_i Z_i` |
-| Road relationship | Coupling term `J_ij Z_i Z_j` |
-| Emergency priority | Penalty term that rewards NS green on the route |
-
-Hamiltonian:
-
-```text
-H = sum h_i Z_i + sum J_ij Z_i Z_j + emergency priority terms
-```
-
-The optimizer tries to minimize `H`. The minimum-energy bitstring is the
-recommended signal plan.
-
----
-
-## How VQE Is Used
-
-1. `EfficientSU2` creates a parameterized quantum circuit.
-2. `StatevectorEstimator` estimates the Hamiltonian energy for that circuit.
-3. `COBYLA` changes the circuit parameters to reduce the energy.
-4. After optimization, the most likely bitstring is selected as the VQE signal
-   plan.
-5. A classical brute-force solver checks all `2^4 = 16` signal plans to verify
-   the result.
-
----
-
-## Project Structure
-
-| File | Purpose |
-|---|---|
-| `traffic_model.py` | Defines the city intersections, roads, traffic demand, and emergency route |
-| `hamiltonian.py` | Converts the traffic model into a Qiskit `SparsePauliOp` Hamiltonian |
-| `vqe_solver.py` | Runs VQE using `EfficientSU2`, `StatevectorEstimator`, and `COBYLA` |
-| `classical_solver.py` | Checks all possible signal plans as a baseline |
-| `main.py` | Runs the full application and creates the output plots |
-| `streamlit_app.py` | Interactive UI for entering dummy constraints and running the optimizer |
-
----
-
-## How To Run
+Clone the repo and create a virtual environment:
 
 ```bash
+git clone https://github.com/<your-username>/quantum-traffic-planner.git
+cd quantum-traffic-planner
+
 python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-python main.py
 ```
 
-On Linux or macOS, activate the environment with:
+Activate the environment and install dependencies:
+
+**Windows (PowerShell):**
+
+```powershell
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+**Linux / macOS:**
 
 ```bash
 source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
-To run the interactive Streamlit UI:
+---
+
+## Usage
+
+### 1. Command-line run
+
+Runs the full pipeline on the default network and saves three plots to the
+project root.
+
+```bash
+python main.py
+```
+
+Outputs:
+
+| File | Description |
+|---|---|
+| `convergence_plot.png` | VQE energy vs. cost-function evaluations |
+| `energy_landscape.png` | Energy of every possible signal plan |
+| `traffic_network.png` | Recommended plan drawn on the road graph |
+
+The console also prints the Hamiltonian terms, the VQE result, the classical
+optimum, and a comparison of the two.
+
+### 2. Streamlit dashboard
 
 ```bash
 streamlit run streamlit_app.py
 ```
 
-The Streamlit app lets you choose:
+The UI lets you adjust:
 
-- the zone type, such as Hospital Corridor, Market Zone, School Zone, or
-  Residential Zone,
-- north-south and east-west vehicle counts at each intersection,
-- whether an emergency vehicle is active,
-- which road should receive emergency priority,
-- the number of VQE optimization iterations.
+- zone type (Hospital Corridor, Market Zone, School Zone, Residential Zone)
+- north–south and east–west vehicle counts at each intersection
+- whether an emergency vehicle is active and which route it takes
+- the maximum number of VQE iterations
 
-These inputs are converted into local traffic weights, road coupling weights,
-and emergency penalty terms before VQE is executed.
+Each run displays the VQE plan, the classical optimum, confidence and energy
+gap, the signal-plan table, the network graph, and both plots.
 
 ---
 
-## Outputs
+## How It Works
 
-The command-line program prints:
+The traffic problem is mapped to an Ising model:
 
-- the traffic scenario,
-- the Hamiltonian terms,
-- the VQE result,
-- the classical verification result,
-- the final recommended signal plan.
-
-It also saves three images:
-
-| Output file | Meaning |
+| Traffic concept | Ising representation |
 |---|---|
-| `convergence_plot.png` | Shows how VQE energy improves during optimization |
-| `energy_landscape.png` | Shows all 16 possible signal-plan energies |
-| `traffic_network.png` | Shows the recommended traffic-light plan on the road network |
+| Intersection | Qubit |
+| NS green | Bit `0`, spin `+1`, Z eigenvalue `+1` |
+| EW green | Bit `1`, spin `−1`, Z eigenvalue `−1` |
+| Local traffic demand | Local field `h_i Z_i` |
+| Road relationship | Coupling `J_ij Z_i Z_j` |
+| Emergency priority | Penalty rewarding NS green on the route |
 
-The Streamlit UI shows:
-
-- VQE signal plan,
-- classically verified best plan,
-- VQE confidence,
-- energy gap,
-- recommended traffic-light table,
-- network graph,
-- VQE convergence plot,
-- energy landscape plot.
-
----
-
-## How To Explain The Result
-
-The final answer is a bitstring such as:
+The full Hamiltonian is:
 
 ```text
-0001
+H = Σ h_i Z_i  +  Σ J_ij Z_i Z_j  +  emergency-priority terms
 ```
 
-Read it from left to right as intersections `0, 1, 2, 3`.
+VQE searches for the parameter vector that minimises `⟨ψ(θ)|H|ψ(θ)⟩`. The
+most-probable bitstring of the optimised state is the recommended signal
+plan. The classical solver evaluates `H` on all `2^n` bitstrings and is used
+to verify the quantum result.
 
+A bitstring such as `0001` reads left-to-right as intersections 0, 1, 2, 3.
 For `0001`:
 
 | Intersection | Signal |
@@ -200,33 +137,35 @@ For `0001`:
 | 2 Fire Station Road | NS green |
 | 3 School Crossing | EW green |
 
-This keeps the emergency route between Fire Station Road and City Hospital
-Junction clear while still considering congestion across the connected roads.
-
 ---
 
-## Why This Fits QCC
+## Project Structure
 
-This project demonstrates three important ideas from Quantum Communication and
-Cryptography / Quantum Computing coursework:
-
-- representing a real decision problem using qubits,
-- building an Ising Hamiltonian for optimization,
-- using a hybrid quantum-classical algorithm, VQE, to search for the best
-  solution.
-
-The classical solver is included only for validation. In larger networks,
-checking every traffic-light combination becomes expensive because the number
-of possibilities grows as `2^n`.
+```text
+.
+├── traffic_model.py      # Intersections, roads, demand, emergency route
+├── hamiltonian.py        # Builds the SparsePauliOp Hamiltonian
+├── vqe_solver.py         # VQE with EfficientSU2 + StatevectorEstimator + COBYLA
+├── classical_solver.py   # Brute-force search over all 2^n configurations
+├── main.py               # CLI entry point + plot generation
+├── streamlit_app.py      # Interactive dashboard
+├── requirements.txt
+├── LICENSE
+└── README.md
+```
 
 ---
 
 ## Requirements
 
-- Python 3.9 or newer
-- Qiskit 1.0 or newer
-- NumPy
-- SciPy
-- Matplotlib
-- NetworkX
-- Streamlit
+- Python 3.9+
+- qiskit ≥ 1.0
+- numpy, scipy, matplotlib, networkx, streamlit
+
+All pinned in `requirements.txt`.
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
